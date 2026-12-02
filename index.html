@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="km"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>អ្នកផ្សងព្រេង</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b2a4e">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="អ្នកផ្សងព្រេង">
+<link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:16px;font-family:'Noto Sans Khmer','Khmer OS',system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#1b2a4e,#2f5d8c 60%,#79b8d8)}
+.box{width:100%;max-width:440px;text-align:center}
+.logo{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#fff;display:none;margin:0 auto 8px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+h1{margin:4px 0;font-size:2.4rem;line-height:1.5;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.school{margin:0 0 4px;font-size:.95rem;opacity:.9;line-height:1.6}
+.sub{margin:0 0 18px;opacity:.9}
+a.big{display:block;margin:12px 0;padding:16px 12px;border-radius:20px;color:#fff;text-decoration:none;font-size:1.5rem;line-height:1.5;box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .1s}
+a.big:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+a.big small{display:block;font-size:.95rem;opacity:.95}
+.p{background:linear-gradient(#ff9a3c,#e8651a)}.s{background:linear-gradient(#4c9bf0,#2a63c4)}
+button#inst{display:none;margin-top:14px;padding:10px 18px;border:0;border-radius:16px;font:inherit;font-size:1.05rem;background:#fff;color:#1b2a4e}
+#ios{display:none;margin-top:14px;font-size:.92rem;background:rgba(0,0,0,.22);padding:8px 12px;border-radius:12px;line-height:1.7}
+</style></head><body>
+<main class="box">
+  <img class="logo" id="logo" alt="ឡូហ្គោសាលា">
+  <h1>អ្នកផ្សងព្រេង</h1>
+  <p class="school">វិទ្យាល័យ សម្ដេចក្រឡាហោម ស ខេង តាគ្រាម</p>
+  <p class="sub">ជ្រើសថ្នាក់របស់អ្នក</p>
+  <a class="big p" href="primary.html">🎒 ថ្នាក់ទី១ ដល់ទី៦<small>ភាសាខ្មែរ គណិតវិទ្យា វិទ្យាសាស្ត្រ សិក្សាសង្គម អង់គ្លេស</small></a>
+  <a class="big s" href="secondary.html">📐 ថ្នាក់ទី៧ ដល់ទី១២<small>គណិតវិទ្យា</small></a>
+  <button id="inst">📲 ដំឡើងជា App</button>
+  <div id="ios">ក្នុង iPhone ៖ ចុចប៊ូតុង <b>ចែករំលែក</b> រួចជ្រើស <b>Add to Home Screen</b></div>
+</main>
+<script>
+const im=document.getElementById('logo');im.onload=()=>im.style.display='block';im.src='logo.png';
+let dp=null;const b=document.getElementById('inst');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;b.style.display='inline-block';});
+b.onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;b.style.display='none';};
+addEventListener('appinstalled',()=>{b.style.display='none';});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone)document.getElementById('ios').style.display='block';
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script></body></html>
