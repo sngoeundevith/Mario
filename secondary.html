@@ -123,6 +123,13 @@
   #shelf button{background:#fff;border:2px solid #e6dcc3;border-radius:10px;padding:2px 2px 4px;width:86px;font-size:.78rem;font-weight:700;color:var(--navy)}
   #shelf button[aria-pressed="true"]{border-color:var(--gold);border-width:3px;background:#fff3d1}
   #shelf canvas{width:100%;height:auto;display:block}
+  .photoBox{display:flex;gap:10px;align-items:center;margin:10px 0;padding:8px;background:#fff;border:2px dashed #c9bd9c;border-radius:14px;text-align:left}
+  .photoBox canvas{flex:none;width:76px;height:76px;border-radius:50%;background:#efe6cf url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='15' r='7' fill='%23c9bd9c'/%3E%3Cellipse cx='20' cy='38' rx='13' ry='13' fill='%23c9bd9c'/%3E%3C/svg%3E") center/cover;border:3px solid var(--gold)}
+  .photoSide{flex:1;min-width:0}
+  .photoSide small{font-weight:400;opacity:.7}
+  .photoBtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .photoBtns .chip{padding:4px 10px;font-size:.88rem;cursor:pointer;border-radius:12px}
+  .photoBtns .chip[hidden]{display:none}
   #certPreview[hidden],#downloadBtn[hidden]{display:none}
   #certPreview{width:100%;height:auto;border-radius:6px;border:1px solid #c9bd9c;margin-top:8px;background:#fff}
   details{margin-top:12px;text-align:left}
@@ -221,6 +228,18 @@
     <div id="lessonBox" hidden>
       <div class="label">ជ្រើសមេរៀនដែលចង់លេង</div>
       <div id="lessonList" role="group" aria-label="មេរៀន"></div>
+    </div>
+    <div class="photoBox" id="photoBox">
+      <canvas id="photoPrev" width="160" height="160" aria-label="រូបថតរបស់អ្នក"></canvas>
+      <div class="photoSide">
+        <div class="label" style="margin-top:0">📸 រូបថតសម្រាប់លិខិតសរសើរ <small>(មិនចាំបាច់)</small></div>
+        <div class="photoBtns">
+          <label class="chip">🖼️ ពីទូរស័ព្ទ<input type="file" id="photoGallery" accept="image/*" hidden></label>
+          <label class="chip">🤳 កាមេរ៉ាមុខ<input type="file" id="photoFront" accept="image/*" capture="user" hidden></label>
+          <label class="chip">📷 កាមេរ៉ាក្រោយ<input type="file" id="photoBack" accept="image/*" capture="environment" hidden></label>
+          <button type="button" class="chip" id="photoClear" hidden>✖ លុប</button>
+        </div>
+      </div>
     </div>
     <div class="field">
       <input id="nameInput" maxlength="40" placeholder="ត្រកូល និងនាមខ្លួន (ឧ. សុខ ដារ៉ា)" autocomplete="name">
@@ -5059,6 +5078,46 @@ function khmerDate(d) {
 }
 
 /* រកផ្នែករូបពិតរបស់ឡូហ្គោ ដោយកាត់គែមទទេ (ពណ៌ស ឬថ្លា) ចេញ */
+
+/* ===================== រូបថតអ្នកលេង (សម្រាប់លិខិតសរសើរ) ===================== */
+const PHOTO_KEY = 'adventurerPhoto';
+let photoImg = null;
+function setPhoto(dataUrl, redraw = true) {
+  const prev = $('photoPrev'), x = prev.getContext('2d');
+  if (!dataUrl) {
+    photoImg = null; x.clearRect(0, 0, prev.width, prev.height);
+    $('photoBox').classList.remove('has'); $('photoClear').hidden = true;
+    if (redraw && typeof result !== 'undefined' && result && result.selected) drawCertificate();
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    photoImg = img; x.clearRect(0, 0, prev.width, prev.height); x.drawImage(img, 0, 0, prev.width, prev.height);
+    $('photoBox').classList.add('has'); $('photoClear').hidden = false;
+    if (redraw && typeof result !== 'undefined' && result && result.selected) drawCertificate();
+  };
+  img.src = dataUrl;
+}
+function handlePhotoFile(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    const iw = img.naturalWidth, ih = img.naturalHeight, side = Math.min(iw, ih);
+    const sx = (iw - side) / 2, sy = ih > iw ? (ih - side) * .3 : 0;      // រូបបញ្ឈរ ៖ ផ្ដោតលើផ្នែកមុខ
+    const cv = document.createElement('canvas'); cv.width = cv.height = 480;
+    cv.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 480, 480);
+    URL.revokeObjectURL(url);
+    const data = cv.toDataURL('image/jpeg', .88);
+    try { localStorage.setItem(PHOTO_KEY, data); } catch (err) {}
+    setPhoto(data);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); };
+  img.src = url;
+}
+[['photoGallery'], ['photoFront'], ['photoBack']].forEach(([id]) => $(id).addEventListener('change', e => { handlePhotoFile(e.target.files[0]); e.target.value = ''; }));
+$('photoClear').addEventListener('click', () => { try { localStorage.removeItem(PHOTO_KEY); } catch (err) {} setPhoto(null); });
+try { const saved = localStorage.getItem(PHOTO_KEY); if (saved) setPhoto(saved, false); } catch (err) {}
+
 function contentBox(img) {
   const iw = img.naturalWidth, ih = img.naturalHeight, full = { x: 0, y: 0, w: iw, h: ih };
   try {
@@ -5173,11 +5232,25 @@ function drawCertificate() {
 
   // រង្វង់ឆ្វេង ៖ រូបភាពវគ្គ
   const cy = 700, cr = 116;
-  c.save(); c.beginPath(); c.arc(300, cy, cr, 0, Math.PI * 2); c.clip();
-  c.drawImage(stageScene(n), 300 - cr, cy - cr, cr * 2, cr * 2); c.restore();
-  c.beginPath(); c.arc(300, cy, cr + 4, 0, Math.PI * 2); c.lineWidth = 9; c.strokeStyle = tier.accent; c.stroke();
-  text(`មេរៀនទី ${toKh(n)}${many ? ' · ' + lv.name : ''}`, 300, 864, 36, tier.main, body, 700, 270);
-  text(stage.name, 300, 912, 34, '#333', body, 400, 340);
+  {
+    const px = 300, py = 690, pr = 124;
+    c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = 22; c.shadowOffsetY = 8;
+    c.beginPath(); c.arc(px, py, pr + 14, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.restore();
+    c.save(); c.beginPath(); c.arc(px, py, pr, 0, Math.PI * 2); c.clip();
+    if (photoImg) c.drawImage(photoImg, px - pr, py - pr, pr * 2, pr * 2);
+    else {                                   // គ្មានរូបថត ៖ គំនូររូបសិស្សសាមញ្ញ
+      c.fillStyle = tier.accent; c.globalAlpha = .28; c.fillRect(px - pr, py - pr, pr * 2, pr * 2); c.globalAlpha = .6; c.fillStyle = tier.main;
+      c.beginPath(); c.arc(px, py - 28, 50, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(px, py + 128, 92, 112, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+    c.beginPath(); c.arc(px, py, pr + 14, 0, Math.PI * 2); c.lineWidth = 8; c.strokeStyle = tier.accent; c.stroke();
+    c.beginPath(); c.arc(px, py, pr + 28, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = tier.main; c.stroke();
+    // ប្ដូរ ribbon ខាងក្រោមរូប
+    c.fillStyle = tier.main; rr(c, px - 130, 838, 260, 56, 28); c.fill();
+    text(`សិស្សថ្នាក់ទី${result.klass}`, px, 878, 34, '#fff', body, 700, 230);
+    text(`${many ? 'កម្រិត' + lv.name + ' · ' : ''}មេរៀនទី ${toKh(n)}`, px, 930, 32, '#333', body, 400, 290);
+  }
 
   // រង្វង់ស្ដាំ ៖ វឌ្ឍនភាពក្នុងចំណោមវគ្គរបស់ថ្នាក់
   c.lineWidth = 24; c.strokeStyle = '#e4e4e4'; c.beginPath(); c.arc(CW - 300, cy, cr - 8, 0, Math.PI * 2); c.stroke();
