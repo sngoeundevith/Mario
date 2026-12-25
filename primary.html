@@ -128,8 +128,24 @@
   .photoSide{flex:1;min-width:0}
   .photoSide small{font-weight:400;opacity:.7}
   .photoBtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .photoBtns .chip{padding:4px 10px;font-size:.88rem;cursor:pointer;border-radius:12px}
+  .photoBtns .chip{padding:4px 12px;font-size:.92rem;cursor:pointer;border-radius:12px;font-family:inherit}
   .photoBtns .chip[hidden]{display:none}
+  .pvOv{position:fixed;inset:0;z-index:9999;background:rgba(10,20,40,.82);display:flex;align-items:center;justify-content:center;padding:10px;overflow:auto;font-family:inherit}
+  .pvCard{background:#fffaf0;border-radius:18px;padding:12px;width:100%;max-width:420px;max-height:100%;overflow:auto;color:#1b2a4e;text-align:center}
+  .pvCard h3{margin:0 0 8px;font-size:1.1rem}
+  .pvBtn{display:block;width:100%;margin:8px 0;padding:12px;border:2px solid #1b2a4e;border-radius:14px;background:#fff;font:inherit;font-size:1.05rem;color:#1b2a4e;cursor:pointer}
+  .pvBtn.ok{background:#1f9d55;color:#fff;border-color:#1f9d55}
+  .pvRow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0}
+  .pvRow .pvBtn{width:auto;flex:1;margin:0;padding:8px 6px;font-size:.95rem}
+  .pvCard video{width:100%;max-height:60vh;border-radius:12px;background:#000}
+  .pvCard canvas.edC{width:min(100%,340px);aspect-ratio:1;border-radius:50%;touch-action:none;background:#ddd;box-shadow:0 0 0 4px #f3b82e;display:block;margin:6px auto}
+  .pvCard label{display:flex;align-items:center;gap:8px;font-size:.92rem;margin:3px 0;text-align:left}
+  .pvCard label span{flex:none;width:84px}
+  .pvCard input[type=range]{flex:1;min-width:0}
+  .pvChip{border:2px solid #c9bd9c;background:#fff;border-radius:12px;padding:4px 10px;font:inherit;font-size:.9rem;cursor:pointer;color:#1b2a4e}
+  .pvChip.on{background:#1b2a4e;color:#fff;border-color:#1b2a4e}
+  .pvEmo{display:flex;gap:2px;overflow-x:auto;padding:4px 0;scrollbar-width:thin}
+  .pvEmo button{flex:none;font-size:1.7rem;line-height:1.2;border:0;background:none;cursor:pointer;padding:2px 5px}
   #certPreview[hidden],#downloadBtn[hidden]{display:none}
   #certPreview{width:100%;height:auto;border-radius:6px;border:1px solid #c9bd9c;margin-top:8px;background:#fff}
   details{margin-top:12px;text-align:left}
@@ -260,11 +276,12 @@
       <div class="photoSide">
         <div class="label" style="margin-top:0">📸 រូបថតសម្រាប់លិខិតសរសើរ <small>(មិនចាំបាច់)</small></div>
         <div class="photoBtns">
-          <label class="chip">🖼️ ពីទូរស័ព្ទ<input type="file" id="photoGallery" accept="image/*" hidden></label>
-          <label class="chip">🤳 កាមេរ៉ាមុខ<input type="file" id="photoFront" accept="image/*" capture="user" hidden></label>
-          <label class="chip">📷 កាមេរ៉ាក្រោយ<input type="file" id="photoBack" accept="image/*" capture="environment" hidden></label>
+          <button type="button" class="chip" id="photoAdd">📸 បញ្ចូលរូបថត</button>
+          <button type="button" class="chip" id="photoEdit" hidden>✏️ កែរូប</button>
           <button type="button" class="chip" id="photoClear" hidden>✖ លុប</button>
         </div>
+        <input type="file" id="photoGallery" accept="image/*" hidden>
+        <input type="file" id="photoFallback" accept="image/*" capture="user" hidden>
       </div>
     </div>
     <div class="field">
@@ -4985,43 +5002,222 @@ function khmerDate(d) {
 
 /* រកផ្នែករូបពិតរបស់ឡូហ្គោ ដោយកាត់គែមទទេ (ពណ៌ស ឬថ្លា) ចេញ */
 
-/* ===================== រូបថតអ្នកលេង (សម្រាប់លិខិតសរសើរ) ===================== */
-const PHOTO_KEY = 'adventurerPhoto';
-let photoImg = null;
+/* ===================== រូបថតអ្នកលេង + កម្មវិធីកែរូប ===================== */
+const PHOTO_KEY = 'adventurerPhoto', PHOTO_SRC_KEY = 'adventurerPhotoSrc';
+let photoImg = null, photoSrcData = null;
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 function setPhoto(dataUrl, redraw = true) {
   const prev = $('photoPrev'), x = prev.getContext('2d');
+  const after = () => { if (redraw && typeof result !== 'undefined' && result && result.selected) drawCertificate(); };
   if (!dataUrl) {
-    photoImg = null; x.clearRect(0, 0, prev.width, prev.height);
-    $('photoBox').classList.remove('has'); $('photoClear').hidden = true;
-    if (redraw && typeof result !== 'undefined' && result && result.selected) drawCertificate();
-    return;
+    photoImg = null; photoSrcData = null; x.clearRect(0, 0, prev.width, prev.height);
+    $('photoEdit').hidden = $('photoClear').hidden = true; $('photoAdd').textContent = '📸 បញ្ចូលរូបថត'; after(); return;
   }
   const img = new Image();
   img.onload = () => {
     photoImg = img; x.clearRect(0, 0, prev.width, prev.height); x.drawImage(img, 0, 0, prev.width, prev.height);
-    $('photoBox').classList.add('has'); $('photoClear').hidden = false;
-    if (redraw && typeof result !== 'undefined' && result && result.selected) drawCertificate();
+    $('photoEdit').hidden = $('photoClear').hidden = false; $('photoAdd').textContent = '🔄 ប្ដូររូបថត'; after();
   };
   img.src = dataUrl;
+}
+function pvOverlay(html) {
+  const ov = document.createElement('div'); ov.className = 'pvOv';
+  ov.innerHTML = '<div class="pvCard">' + html + '</div>'; document.body.appendChild(ov); return ov;
+}
+function srcFromImage(img, max = 1000) {
+  const iw = img.videoWidth || img.naturalWidth || img.width, ih = img.videoHeight || img.naturalHeight || img.height, k = Math.min(1, max / Math.max(iw, ih));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(iw * k)); cv.height = Math.max(1, Math.round(ih * k));
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return cv;
 }
 function handlePhotoFile(file) {
   if (!file) return;
   const url = URL.createObjectURL(file), img = new Image();
-  img.onload = () => {
-    const iw = img.naturalWidth, ih = img.naturalHeight, side = Math.min(iw, ih);
-    const sx = (iw - side) / 2, sy = ih > iw ? (ih - side) * .3 : 0;      // រូបបញ្ឈរ ៖ ផ្ដោតលើផ្នែកមុខ
-    const cv = document.createElement('canvas'); cv.width = cv.height = 480;
-    cv.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 480, 480);
-    URL.revokeObjectURL(url);
-    const data = cv.toDataURL('image/jpeg', .88);
-    try { localStorage.setItem(PHOTO_KEY, data); } catch (err) {}
-    setPhoto(data);
-  };
-  img.onerror = () => { URL.revokeObjectURL(url); };
+  img.onload = () => { const cv = srcFromImage(img); URL.revokeObjectURL(url); openEditor(cv); };
+  img.onerror = () => URL.revokeObjectURL(url);
   img.src = url;
 }
-[['photoGallery'], ['photoFront'], ['photoBack']].forEach(([id]) => $(id).addEventListener('change', e => { handlePhotoFile(e.target.files[0]); e.target.value = ''; }));
-$('photoClear').addEventListener('click', () => { try { localStorage.removeItem(PHOTO_KEY); } catch (err) {} setPhoto(null); });
+/* ---------- ជ្រើសប្រភព ---------- */
+function openChooser() {
+  const ov = pvOverlay('<h3>📸 បញ្ចូលរូបថត</h3><button class="pvBtn" data-a="g">🖼️ ជ្រើសពីទូរស័ព្ទ</button><button class="pvBtn" data-a="c">📷 ថតពីកាមេរ៉ា</button><button class="pvBtn" data-a="x">បោះបង់</button>');
+  ov.onclick = e => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (e.target === ov || a === 'x') ov.remove();
+    else if (a === 'g') { ov.remove(); $('photoGallery').click(); }
+    else if (a === 'c') { ov.remove(); openCamera(); }
+  };
+}
+/* ---------- កាមេរ៉ា (មានប៊ូតុងត្រឡប់កាមេរ៉ា) ---------- */
+async function openCamera() {
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { $('photoFallback').click(); return; }
+  const ov = pvOverlay('<video autoplay playsinline muted></video><div class="pvRow"><button class="pvBtn" data-a="f">🔄 ត្រឡប់កាមេរ៉ា</button><button class="pvBtn ok" data-a="s">⭕ ថត</button><button class="pvBtn" data-a="x">✖</button></div>');
+  const v = ov.querySelector('video'); let stream = null, facing = 'user', busy = false;
+  const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+  const close = () => { stop(); ov.remove(); };
+  const start = async () => {
+    stop();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+      v.srcObject = stream; v.style.transform = facing === 'user' ? 'scaleX(-1)' : 'none';
+    } catch (err) { close(); $('photoFallback').click(); }
+  };
+  ov.onclick = e => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (a === 'x') close();
+    else if (a === 'f' && !busy) { busy = true; facing = facing === 'user' ? 'environment' : 'user'; start().then(() => busy = false); }
+    else if (a === 's' && v.videoWidth) {
+      const cv = srcFromImage(v, 1000), c = cv.getContext('2d');
+      if (facing === 'user') { c.save(); c.translate(cv.width, 0); c.scale(-1, 1); c.drawImage(v, 0, 0, cv.width, cv.height); c.restore(); }
+      close(); openEditor(cv);
+    }
+  };
+  start();
+}
+/* ---------- កម្មវិធីកែរូប ---------- */
+const EMOJIS = ['😀', '😎', '🥳', '😍', '🤩', '😇', '🤓', '👑', '🎓', '🎩', '🧢', '👓', '🕶️', '⭐', '🌟', '❤️', '🔥', '🌈', '🌸', '🏆', '🎉', '🎈', '🦋', '🐱', '🐶', '🐼', '🦁', '🚀'];
+function applyFx(cv, st) {
+  const W = cv.width, c = cv.getContext('2d'), id = c.getImageData(0, 0, W, W), d = id.data, n = W * W;
+  const sat = 1 + st.sat / 100, ct = (259 * (st.con * 2.55 + 255)) / (255 * (259 - st.con * 2.55)), br = st.bri * 2.55;
+  const cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
+  if (st.cartoon) {                       // ធ្វើឱ្យរលោង (box blur 3×3 ពីរដង)
+    for (let pass = 0; pass < 2; pass++) {
+      const cp = new Uint8ClampedArray(d);
+      for (let y = 1; y < W - 1; y++) for (let x = 1; x < W - 1; x++) for (let k = 0; k < 3; k++) {
+        let s = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) s += cp[((y + dy) * W + x + dx) * 4 + k];
+        d[(y * W + x) * 4 + k] = s / 9;
+      }
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const o = i * 4; let r = d[o], g = d[o + 1], b = d[o + 2];
+    if (st.preset === 'bw') { r = g = b = .3 * r + .59 * g + .11 * b; }
+    else if (st.preset === 'sepia') { const R = .393 * r + .769 * g + .189 * b, G = .349 * r + .686 * g + .168 * b, B = .272 * r + .534 * g + .131 * b; r = R; g = G; b = B; }
+    else if (st.preset === 'warm') { r *= 1.1; b *= .88; }
+    else if (st.preset === 'cool') { r *= .88; b *= 1.12; }
+    const y = .299 * r + .587 * g + .114 * b;
+    r = y + (r - y) * sat; g = y + (g - y) * sat; b = y + (b - y) * sat;
+    d[o] = cl(ct * (r - 128) + 128 + br); d[o + 1] = cl(ct * (g - 128) + 128 + br); d[o + 2] = cl(ct * (b - 128) + 128 + br);
+  }
+  if (st.cartoon) {
+    const lum = new Float32Array(n);
+    for (let i = 0; i < n; i++) lum[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
+    const edge = new Uint8Array(n);
+    for (let y = 1; y < W - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      const gx = -lum[i - W - 1] - 2 * lum[i - 1] - lum[i + W - 1] + lum[i - W + 1] + 2 * lum[i + 1] + lum[i + W + 1];
+      const gy = -lum[i - W - 1] - 2 * lum[i - W] - lum[i - W + 1] + lum[i + W - 1] + 2 * lum[i + W] + lum[i + W + 1];
+      if (Math.abs(gx) + Math.abs(gy) > 150) edge[i] = 1;
+    }
+    for (let i = 0; i < n; i++) {
+      const o = i * 4;
+      if (edge[i]) { d[o] = 25; d[o + 1] = 25; d[o + 2] = 40; continue; }
+      for (let k = 0; k < 3; k++) d[o + k] = Math.round(d[o + k] / 255 * 5) / 5 * 255;     // បន្ថយចំនួនពណ៌
+    }
+  }
+  c.putImageData(id, 0, 0);
+}
+function openEditor(srcCv) {
+  const S = 480;
+  const st = { zoom: 1, ox: 0, oy: 0, rot: 0, bri: 0, con: 0, sat: 0, preset: 'none', cartoon: false, stickers: [], sel: -1 };
+  let rotCv = srcCv;
+  const ov = pvOverlay(`<h3>✏️ កែរូបថត</h3>
+    <canvas class="edC" width="${S}" height="${S}"></canvas>
+    <div class="pvRow"><button class="pvChip" data-a="rot">↻ បង្វិល</button><button class="pvChip" data-a="cartoon">🎨 តុក្កតា</button><button class="pvChip" data-a="reset">↺ ដើម</button></div>
+    <div class="pvRow" id="edPre"><button class="pvChip on" data-p="none">ដើម</button><button class="pvChip" data-p="bw">ស-ខ្មៅ</button><button class="pvChip" data-p="sepia">ពណ៌ចាស់</button><button class="pvChip" data-p="warm">ក្ដៅ</button><button class="pvChip" data-p="cool">ត្រជាក់</button></div>
+    <label><span>🔍 ពង្រីក</span><input type="range" id="edZoom" min="100" max="400" value="100"></label>
+    <label><span>☀️ ពន្លឺ</span><input type="range" id="edBri" min="-60" max="60" value="0"></label>
+    <label><span>◐ កុងត្រាស់</span><input type="range" id="edCon" min="-50" max="50" value="0"></label>
+    <label><span>🌈 ពណ៌</span><input type="range" id="edSat" min="-100" max="100" value="0"></label>
+    <div class="pvEmo" id="edEmo">${EMOJIS.map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>
+    <label id="edSzRow" hidden><span>📏 ទំហំ emoji</span><input type="range" id="edSz" min="40" max="320" value="120"><button class="pvChip" data-a="del">🗑️</button></label>
+    <div class="pvRow"><button class="pvBtn" data-a="x">✖ បោះបង់</button><button class="pvBtn ok" data-a="ok">✔ រក្សាទុក</button></div>`);
+  const cv = ov.querySelector('canvas.edC'), c = cv.getContext('2d'), work = document.createElement('canvas'); work.width = work.height = S;
+  const wc = work.getContext('2d');
+  const $$ = id => ov.querySelector('#' + id);
+  const clamp = () => {
+    const k0 = S / Math.min(rotCv.width, rotCv.height), dw = rotCv.width * k0 * st.zoom, dh = rotCv.height * k0 * st.zoom;
+    st.ox = Math.max(-(dw - S) / 2, Math.min((dw - S) / 2, st.ox)); st.oy = Math.max(-(dh - S) / 2, Math.min((dh - S) / 2, st.oy));
+    return [dw, dh];
+  };
+  const render = (forOut = false) => {
+    const [dw, dh] = clamp();
+    wc.fillStyle = '#fff'; wc.fillRect(0, 0, S, S); wc.drawImage(rotCv, S / 2 - dw / 2 + st.ox, S / 2 - dh / 2 + st.oy, dw, dh);
+    applyFx(work, st);
+    c.drawImage(work, 0, 0);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    st.stickers.forEach((s, i) => {
+      c.font = `${s.s}px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif`; c.fillText(s.e, s.x, s.y + s.s * .06);
+      if (!forOut && i === st.sel) { c.strokeStyle = '#f3b82e'; c.lineWidth = 4; c.setLineDash([10, 8]); c.strokeRect(s.x - s.s * .55, s.y - s.s * .55, s.s * 1.1, s.s * 1.1); c.setLineDash([]); }
+    });
+  };
+  let raf = 0; const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => render()); };
+  const rotate = () => {
+    const t = document.createElement('canvas'); t.width = rotCv.height; t.height = rotCv.width;
+    const x = t.getContext('2d'); x.translate(t.width, 0); x.rotate(Math.PI / 2); x.drawImage(rotCv, 0, 0); rotCv = t; st.ox = st.oy = 0; redraw();
+  };
+  const sync = () => {
+    ov.querySelectorAll('#edPre .pvChip').forEach(b => b.classList.toggle('on', b.dataset.p === st.preset));
+    ov.querySelector('[data-a=cartoon]').classList.toggle('on', st.cartoon);
+    $$('edSzRow').hidden = st.sel < 0; if (st.sel >= 0) $$('edSz').value = st.stickers[st.sel].s;
+  };
+  ov.addEventListener('click', e => {
+    const t = e.target, a = t.dataset && t.dataset.a;
+    if (t.dataset && t.dataset.p) { st.preset = t.dataset.p; sync(); redraw(); }
+    else if (t.dataset && t.dataset.e) { st.stickers.push({ e: t.dataset.e, x: S / 2, y: S / 2, s: 130 }); st.sel = st.stickers.length - 1; sync(); redraw(); }
+    else if (a === 'rot') rotate();
+    else if (a === 'cartoon') { st.cartoon = !st.cartoon; sync(); redraw(); }
+    else if (a === 'reset') { Object.assign(st, { zoom: 1, ox: 0, oy: 0, bri: 0, con: 0, sat: 0, preset: 'none', cartoon: false, stickers: [], sel: -1 }); rotCv = srcCv; ['edZoom', 'edBri', 'edCon', 'edSat'].forEach((id, i) => $$(id).value = i ? 0 : 100); sync(); redraw(); }
+    else if (a === 'del' && st.sel >= 0) { st.stickers.splice(st.sel, 1); st.sel = -1; sync(); redraw(); }
+    else if (a === 'x' || t === ov) { cancelAnimationFrame(raf); ov.remove(); }
+    else if (a === 'ok') {
+      st.sel = -1; render(true);
+      const out = document.createElement('canvas'); out.width = out.height = S; out.getContext('2d').drawImage(cv, 0, 0);
+      const data = out.toDataURL('image/jpeg', .9);
+      lsSet(PHOTO_KEY, data); lsSet(PHOTO_SRC_KEY, srcFromImage(srcCv, 900).toDataURL('image/jpeg', .85));
+      photoSrcData = null; cancelAnimationFrame(raf); ov.remove(); setPhoto(data);
+    }
+  });
+  $$('edZoom').oninput = e => { st.zoom = e.target.value / 100; redraw(); };
+  $$('edBri').oninput = e => { st.bri = +e.target.value; redraw(); };
+  $$('edCon').oninput = e => { st.con = +e.target.value; redraw(); };
+  $$('edSat').oninput = e => { st.sat = +e.target.value; redraw(); };
+  $$('edSz').oninput = e => { if (st.sel >= 0) { st.stickers[st.sel].s = +e.target.value; redraw(); } };
+  /* ទាញរូប/emoji ដោយម្រាមដៃ ហើយច្បិតដើម្បីពង្រីក */
+  const pts = new Map(); let drag = null, pinch0 = 0, zoom0 = 1;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * S / r.width, (e.clientY - r.top) * S / r.height]; };
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e));
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = st.zoom; drag = null; return; }
+    const [x, y] = pos(e); let hit = -1;
+    for (let i = st.stickers.length - 1; i >= 0; i--) { const s = st.stickers[i]; if (Math.abs(x - s.x) < s.s * .55 && Math.abs(y - s.y) < s.s * .55) { hit = i; break; } }
+    st.sel = hit; drag = hit >= 0 ? { k: 's', dx: x - st.stickers[hit].x, dy: y - st.stickers[hit].y } : { k: 'i', x, y, ox: st.ox, oy: st.oy };
+    sync(); redraw();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, pos(e));
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch0 > 0) { st.zoom = Math.max(1, Math.min(4, zoom0 * dist / pinch0)); $$('edZoom').value = st.zoom * 100; redraw(); }
+      return;
+    }
+    if (!drag) return; const [x, y] = pos(e);
+    if (drag.k === 's') { const s = st.stickers[st.sel]; s.x = x - drag.dx; s.y = y - drag.dy; }
+    else { st.ox = drag.ox + x - drag.x; st.oy = drag.oy + y - drag.y; }
+    redraw();
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; if (!pts.size) drag = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  render();
+}
+$('photoAdd').addEventListener('click', openChooser);
+$('photoGallery').addEventListener('change', e => { handlePhotoFile(e.target.files[0]); e.target.value = ''; });
+$('photoFallback').addEventListener('change', e => { handlePhotoFile(e.target.files[0]); e.target.value = ''; });
+$('photoEdit').addEventListener('click', () => {
+  let saved = null; try { saved = localStorage.getItem(PHOTO_SRC_KEY) || localStorage.getItem(PHOTO_KEY); } catch (e) {}
+  if (!saved) return;
+  const img = new Image(); img.onload = () => openEditor(srcFromImage(img, 1000)); img.src = saved;
+});
+$('photoClear').addEventListener('click', () => { lsDel(PHOTO_KEY); lsDel(PHOTO_SRC_KEY); setPhoto(null); });
 try { const saved = localStorage.getItem(PHOTO_KEY); if (saved) setPhoto(saved, false); } catch (err) {}
 
 function contentBox(img) {
